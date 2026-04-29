@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EKS Best Practices Review — {{ACCOUNT_ID}} — {{CLUSTER_NAME}}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f172a;--card:#1e293b;--card-hover:#263548;--border:#334155;--text:#e2e8f0;--muted:#94a3b8;--accent:#3b82f6;--green:#22c55e;--yellow:#eab308;--red:#ef4444;--orange:#f97316;--purple:#8b5cf6}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.header{background:linear-gradient(135deg,#1e293b,#0f172a);border-bottom:1px solid var(--border);padding:24px 32px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.header h1{font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px}
+.header h1 span{background:linear-gradient(135deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stats-bar{display:flex;gap:20px;flex-wrap:wrap}
+.stat{text-align:center}.stat-val{font-size:26px;font-weight:800}.stat-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+.tab-bar{display:flex;gap:0;padding:0 32px;border-bottom:1px solid var(--border);overflow-x:auto}
+.tab{padding:12px 20px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:.2s;white-space:nowrap}
+.tab:hover{color:var(--text)}.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none}.tab-content.active{display:block}
+.section{padding:16px 32px 32px}
+.section-title{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;color:#fff;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px;transition:.2s}
+.card:hover{border-color:var(--accent)}
+.card h3{font-size:15px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.badge-critical{background:rgba(239,68,68,.15);color:var(--red)}
+.badge-high{background:rgba(249,115,22,.15);color:var(--orange)}
+.badge-medium{background:rgba(234,179,8,.15);color:var(--yellow)}
+.badge-low{background:rgba(34,197,94,.15);color:var(--green)}
+.badge-info{background:rgba(59,130,246,.15);color:var(--accent)}
+.badge-pass{background:rgba(34,197,94,.15);color:var(--green)}
+.badge-fail{background:rgba(239,68,68,.15);color:var(--red)}
+.finding{padding:12px 0;border-bottom:1px solid rgba(51,65,85,.4);display:flex;gap:12px;align-items:flex-start}
+.finding:last-child{border-bottom:none}
+.finding-badge{flex-shrink:0;margin-top:2px}
+.finding-title{font-weight:600;font-size:14px;color:#fff}
+.finding-desc{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+.finding-rec{font-size:13px;color:var(--accent);margin-top:4px}
+.scorecard{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:24px}
+.score-item{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.score-item .score{font-size:32px;font-weight:800}.score-item .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:4px}
+.cluster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px}
+.details{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.detail{display:flex;flex-direction:column;gap:2px}
+.detail-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.detail-value{font-size:13px;font-weight:500}
+.cost-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
+.cost-table{width:100%;border-collapse:collapse}
+.cost-table th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.cost-table td{padding:8px 12px;font-size:13px;border-bottom:1px solid rgba(51,65,85,.4)}
+.cost-table .cost-val{font-weight:600;font-variant-numeric:tabular-nums}
+.cost-table .total-row td{border-top:2px solid var(--border);font-weight:700;color:#fff}
+.bar-chart{display:flex;flex-direction:column;gap:8px}
+.bar-row{display:flex;align-items:center;gap:10px}
+.bar-label{width:100px;font-size:12px;color:var(--muted);text-align:right;flex-shrink:0}
+.bar-container{flex:1;height:26px;background:rgba(255,255,255,.04);border-radius:6px;overflow:hidden}
+.bar-inner{height:100%;border-radius:6px;display:flex;align-items:center;padding-left:8px;font-size:11px;font-weight:600;color:#fff;transition:width .6s ease;min-width:fit-content}
+.priority-table{width:100%;border-collapse:collapse;margin-top:12px}
+.priority-table th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;padding:10px 12px;border-bottom:1px solid var(--border)}
+.priority-table td{padding:10px 12px;font-size:13px;border-bottom:1px solid rgba(51,65,85,.4)}
+.priority-table tr:hover td{background:rgba(59,130,246,.05)}
+.filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.filter-btn{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 14px;color:var(--muted);font-size:12px;cursor:pointer;transition:.2s}
+.filter-btn:hover,.filter-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px;padding:8px;background:rgba(59,130,246,.05);border-radius:6px}
+.metric{display:flex;flex-direction:column;gap:2px}
+.metric-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.metric-value{font-size:13px;font-weight:600;color:var(--accent)}
+@media(max-width:900px){.cost-grid,.cluster-grid{grid-template-columns:1fr}.scorecard{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:500px){.section{padding:12px}.header{padding:16px}.scorecard{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🔍 <span>EKS Best Practices Review</span> — {{ACCOUNT_ID}} — {{CLUSTER_NAME}}</h1>
+  <div class="stats-bar" id="stats"></div>
+</div>
+
+<div class="tab-bar">
+  <div class="tab active" data-tab="summary">📊 Summary</div>
+  <div class="tab" data-tab="clusters">🖥️ Cluster Info</div>
+  <div class="tab" data-tab="addons">🧩 Add-ons</div>
+  <div class="tab" data-tab="security">🔒 Security</div>
+  <div class="tab" data-tab="reliability">🛡️ Reliability</div>
+  <div class="tab" data-tab="networking">🌐 Networking</div>
+  <div class="tab" data-tab="scaling">📈 Scaling</div>
+  <div class="tab" data-tab="upgrades">⬆️ Upgrades</div>
+  <div class="tab" data-tab="cost">💰 Cost</div>
+  <div class="tab" data-tab="cwmetrics">📉 CW Metrics</div>
+  <div class="tab" data-tab="cwlogs">📜 CW Logs</div>
+  <div class="tab" data-tab="cloudtrail">🔍 CloudTrail</div>
+  <div class="tab" data-tab="priority">🎯 Priority Matrix</div>
+  <div class="tab" data-tab="nextsteps">✅ Next Steps</div>
+</div>
+
+<div class="tab-content active" id="tab-summary"><div class="section" id="summarySection"></div></div>
+<div class="tab-content" id="tab-clusters"><div class="section" id="clustersSection"></div></div>
+<div class="tab-content" id="tab-addons"><div class="section" id="addonsSection"></div></div>
+<div class="tab-content" id="tab-security"><div class="section" id="securitySection"></div></div>
+<div class="tab-content" id="tab-reliability"><div class="section" id="reliabilitySection"></div></div>
+<div class="tab-content" id="tab-networking"><div class="section" id="networkingSection"></div></div>
+<div class="tab-content" id="tab-scaling"><div class="section" id="scalingSection"></div></div>
+<div class="tab-content" id="tab-upgrades"><div class="section" id="upgradesSection"></div></div>
+<div class="tab-content" id="tab-cost"><div class="section" id="costSection"></div></div>
+<div class="tab-content" id="tab-cwmetrics"><div class="section" id="cwmetricsSection"></div></div>
+<div class="tab-content" id="tab-cwlogs"><div class="section" id="cwlogsSection"></div></div>
+<div class="tab-content" id="tab-cloudtrail"><div class="section" id="cloudtrailSection"></div></div>
+<div class="tab-content" id="tab-priority"><div class="section" id="prioritySection"></div></div>
+<div class="tab-content" id="tab-nextsteps"><div class="section" id="nextstepsSection"></div></div>
+
+<script>
+const raw = {{RAW_CLUSTERS}};
+const costData = {{COST_DATA}};
+const usageRaw = {{USAGE_RAW}};
+const findings = {{FINDINGS}};
+const recommendations = {{RECOMMENDATIONS}};
+const addons = {{ADDONS}};
+const utilizationSummary = {{UTILIZATION_SUMMARY}};
+const subnetData = {{SUBNET_DATA}};
+const cwMetrics = {{CW_METRICS}};
+const cwLogs = {{CW_LOGS}};
+const cloudtrailEvents = {{CLOUDTRAIL_EVENTS}};
+
+const severityOrder = {CRITICAL:0,HIGH:1,MEDIUM:2,LOW:3,INFO:4};
+const severityColors = {CRITICAL:'var(--red)',HIGH:'var(--orange)',MEDIUM:'var(--yellow)',LOW:'var(--green)',INFO:'var(--accent)'};
+
+// Tab switching
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById('tab-'+t.dataset.tab).classList.add('active');
+});
+
+// Stats bar
+function renderStats(){
+  const counts={CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0,INFO:0};
+  findings.forEach(f=>counts[f.severity]=(counts[f.severity]||0)+1);
+  const total=findings.length;
+  document.getElementById('stats').innerHTML=`
+    <div class="stat"><div class="stat-val" style="color:var(--accent)">${raw.length}</div><div class="stat-label">Clusters</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--red)">${counts.CRITICAL}</div><div class="stat-label">Critical</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--orange)">${counts.HIGH}</div><div class="stat-label">High</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--yellow)">${counts.MEDIUM}</div><div class="stat-label">Medium</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--green)">${counts.LOW}</div><div class="stat-label">Low</div></div>
+    <div class="stat"><div class="stat-val" style="color:var(--muted)">${total}</div><div class="stat-label">Total</div></div>`;
+}
+
+// Executive Summary
+function renderSummary(){
+  const counts={CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0,INFO:0};
+  findings.forEach(f=>counts[f.severity]=(counts[f.severity]||0)+1);
+  const health=counts.CRITICAL>0?'❌ CRITICAL':counts.HIGH>0?'⚠️ WARNINGS':'✅ HEALTHY';
+  const healthColor=counts.CRITICAL>0?'var(--red)':counts.HIGH>0?'var(--orange)':'var(--green)';
+  const topFindings=findings.filter(f=>f.severity==='CRITICAL'||f.severity==='HIGH').slice(0,5);
+
+  const sections=['Security','Reliability','Networking','Scalability','Upgrades','Cost Optimization'];
+  const sectionScores=sections.map(s=>{
+    const sf=findings.filter(f=>f.section===s);
+    if(!sf.length) return {name:s,score:'N/A',color:'var(--muted)'};
+    const worst=sf.reduce((w,f)=>severityOrder[f.severity]<severityOrder[w]?f.severity:w,'INFO');
+    return {name:s,score:worst==='CRITICAL'||worst==='HIGH'?'⚠️':'✅',color:severityColors[worst]};
+  });
+
+  let html=`<div class="section-title">📊 Executive Summary</div>
+    <div class="scorecard">
+      <div class="score-item"><div class="score" style="color:${healthColor}">${health}</div><div class="label">Overall Health</div></div>
+      ${sectionScores.map(s=>`<div class="score-item"><div class="score" style="color:${s.color};font-size:24px">${s.score}</div><div class="label">${s.name}</div></div>`).join('')}
+    </div>`;
+
+  if(topFindings.length){
+    html+=`<div class="card"><h3>🚨 Top Findings</h3>`;
+    topFindings.forEach(f=>{
+      html+=`<div class="finding"><span class="finding-badge badge badge-${f.severity.toLowerCase()}">${f.severity}</span><div><div class="finding-title">${f.title}</div><div class="finding-desc">${f.description}</div><div class="finding-rec">→ ${f.recommendation}</div></div></div>`;
+    });
+    html+=`</div>`;
+  }
+
+  // EKS Insights
+  const allInsights=raw.flatMap(c=>(c.insights||[]).map(i=>({...i,cluster:c.name,region:c.region})));
+  if(allInsights.length){
+    html+=`<div class="card"><h3>💡 AWS EKS Insights</h3>`;
+    allInsights.forEach(i=>{
+      const badge=i.status==='FAILING'?'badge-critical':i.status==='WARNING'?'badge-high':'badge-low';
+      html+=`<div class="finding"><span class="finding-badge badge ${badge}">${i.status}</span><div><div class="finding-title">${i.cluster} (${i.region}): ${i.description||i.category}</div>${i.recommendation?`<div class="finding-rec">→ ${i.recommendation}</div>`:''}</div></div>`;
+    });
+    html+=`</div>`;
+  }
+
+  document.getElementById('summarySection').innerHTML=html;
+}
+
+// Cluster Info tab (single cluster detailed view)
+function renderClusters(){
+  const c=raw[0]||{};
+  if(!c.name){document.getElementById('clustersSection').innerHTML=`<div class="card"><p style="color:var(--muted)">No cluster data.</p></div>`;return}
+  const totalNodes=c.nodeGroups?c.nodeGroups.reduce((s,ng)=>s+(ng.desiredSize||0),0):0;
+  const logsEnabled=c.logging?Object.values(c.logging).filter(Boolean).length:0;
+  const logTypes=c.logging?Object.entries(c.logging).map(([k,v])=>`<span class="badge ${v?'badge-pass':'badge-fail'}">${k}: ${v?'✓':'✗'}</span>`).join(' '):'N/A';
+
+  let html=`<div class="section-title">🖥️ Cluster Info — ${c.name}</div>`;
+
+  // Cluster config card
+  html+=`<div class="card"><h3>⚙️ Cluster Configuration</h3><div class="details" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="detail"><span class="detail-label">Cluster Name</span><span class="detail-value" style="color:#fff">${c.name}</span></div>
+    <div class="detail"><span class="detail-label">Region</span><span class="detail-value">${c.region}</span></div>
+    <div class="detail"><span class="detail-label">K8s Version</span><span class="detail-value" style="color:var(--accent)">${c.version}</span></div>
+    <div class="detail"><span class="detail-label">Platform Version</span><span class="detail-value">${c.platformVersion||'N/A'}</span></div>
+    <div class="detail"><span class="detail-label">Status</span><span class="detail-value"><span class="badge badge-${c.status==='ACTIVE'?'pass':'fail'}">${c.status}</span></span></div>
+    <div class="detail"><span class="detail-label">Created</span><span class="detail-value">${c.createdAt?new Date(c.createdAt).toLocaleDateString():'N/A'}</span></div>
+    <div class="detail"><span class="detail-label">Endpoint</span><span class="detail-value" style="font-size:11px;word-break:break-all">${c.endpoint||'N/A'}</span></div>
+    <div class="detail"><span class="detail-label">Cluster ARN</span><span class="detail-value" style="font-size:11px;word-break:break-all">${c.arn||'N/A'}</span></div>
+    <div class="detail"><span class="detail-label">Service Role</span><span class="detail-value" style="font-size:11px;word-break:break-all">${c.roleArn||c.iamRole?.arn||'N/A'}</span></div>
+  </div></div>`;
+
+  // Security card
+  html+=`<div class="card"><h3>🔒 Security & Access</h3><div class="details" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="detail"><span class="detail-label">Private Endpoint</span><span class="detail-value"><span class="badge ${c.endpointAccess?.private?'badge-pass':'badge-fail'}">${c.endpointAccess?.private?'Enabled':'Disabled'}</span></span></div>
+    <div class="detail"><span class="detail-label">Public Endpoint</span><span class="detail-value"><span class="badge ${!c.endpointAccess?.public?'badge-pass':'badge-medium'}">${c.endpointAccess?.public?'Enabled':'Disabled'}</span></span></div>
+    <div class="detail"><span class="detail-label">Public CIDRs</span><span class="detail-value">${c.endpointAccess?.publicCidrs?.join(', ')||'N/A'}</span></div>
+    <div class="detail"><span class="detail-label">Secrets Encryption</span><span class="detail-value"><span class="badge ${c.encryption?.enabled?'badge-pass':'badge-fail'}">${c.encryption?.enabled?'Enabled':'Disabled'}</span></span></div>
+    <div class="detail"><span class="detail-label">KMS Key</span><span class="detail-value" style="font-size:11px;word-break:break-all">${c.encryption?.kmsKeyArn||'None'}</span></div>
+    <div class="detail"><span class="detail-label">OIDC Provider</span><span class="detail-value">${c.oidcIssuer?'✓ Configured':'✗ Not configured'}</span></div>
+    <div class="detail"><span class="detail-label">Auto Mode</span><span class="detail-value"><span class="badge ${c.computeConfig?.enabled?'badge-pass':'badge-info'}">${c.computeConfig?.enabled?'Enabled':'Disabled'}</span></span></div>
+  </div></div>`;
+
+  // Logging card
+  html+=`<div class="card"><h3>📝 Control Plane Logging (${logsEnabled}/5)</h3><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${logTypes}</div></div>`;
+
+  // Node Groups card
+  if(c.nodeGroups&&c.nodeGroups.length){
+    html+=`<div class="card"><h3>🖥️ Node Groups (${c.nodeGroups.length}) — ${totalNodes} total nodes</h3><table class="cost-table"><thead><tr><th>Name</th><th>Instance Types</th><th>Desired/Min/Max</th><th>AMI</th><th>Capacity</th><th>AZ Distribution</th></tr></thead><tbody>`;
+    c.nodeGroups.forEach(ng=>{
+      const azDist=ng.azDistribution?Object.entries(ng.azDistribution).map(([az,n])=>`${az}(${n})`).join(', '):'N/A';
+      html+=`<tr><td style="font-weight:600">${ng.name}</td><td>${(ng.instanceTypes||[]).join(', ')}</td><td>${ng.desiredSize||0}/${ng.minSize||0}/${ng.maxSize||0}</td><td>${ng.amiType||'N/A'}</td><td><span class="badge ${ng.capacityType==='SPOT'?'badge-medium':'badge-info'}">${ng.capacityType||'N/A'}</span></td><td style="font-size:11px">${azDist}</td></tr>`;
+    });
+    html+=`</tbody></table></div>`;
+  }
+
+  // VPC & Networking card
+  if(c.vpc){
+    html+=`<div class="card"><h3>🌐 VPC & Networking</h3><div class="details" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="detail"><span class="detail-label">VPC ID</span><span class="detail-value">${c.vpc.vpcId||'N/A'}</span></div>
+      <div class="detail"><span class="detail-label">CIDR Block</span><span class="detail-value">${c.vpc.cidrBlock||'N/A'}</span></div>
+      <div class="detail"><span class="detail-label">Subnets</span><span class="detail-value">${c.vpc.subnets?.length||0}</span></div>
+      <div class="detail"><span class="detail-label">Security Groups</span><span class="detail-value">${c.vpc.securityGroups?.length||0}</span></div>
+      <div class="detail"><span class="detail-label">VPC Endpoints</span><span class="detail-value">${c.vpc.endpoints?.length||0}</span></div>
+    </div></div>`;
+  }
+
+  // Tags card
+  if(c.tags&&Object.keys(c.tags).length){
+    html+=`<div class="card"><h3>🏷️ Tags</h3><table class="cost-table"><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>`;
+    Object.entries(c.tags).forEach(([k,v])=>{html+=`<tr><td>${k}</td><td>${v}</td></tr>`});
+    html+=`</tbody></table></div>`;
+  }
+
+  // Metrics card
+  if(c.cloudwatch?.metrics){
+    const m=c.cloudwatch.metrics;
+    html+=`<div class="card"><h3>📊 Current Metrics</h3><div class="metrics" style="grid-template-columns:repeat(4,1fr)">
+      ${m.nodeCpuAvg!=null?`<div class="metric"><span class="metric-label">Node CPU Avg</span><span class="metric-value">${m.nodeCpuAvg.toFixed(1)}%</span></div>`:''}
+      ${m.nodeCpuMax!=null?`<div class="metric"><span class="metric-label">Node CPU Max</span><span class="metric-value">${m.nodeCpuMax.toFixed(1)}%</span></div>`:''}
+      ${m.nodeMemoryAvg!=null?`<div class="metric"><span class="metric-label">Node Mem Avg</span><span class="metric-value">${m.nodeMemoryAvg.toFixed(1)}%</span></div>`:''}
+      ${m.nodeMemoryMax!=null?`<div class="metric"><span class="metric-label">Node Mem Max</span><span class="metric-value">${m.nodeMemoryMax.toFixed(1)}%</span></div>`:''}
+      ${m.podCpuAvg!=null?`<div class="metric"><span class="metric-label">Pod CPU Avg</span><span class="metric-value">${m.podCpuAvg.toFixed(1)}%</span></div>`:''}
+      ${m.podMemoryAvg!=null?`<div class="metric"><span class="metric-label">Pod Mem Avg</span><span class="metric-value">${m.podMemoryAvg.toFixed(1)}%</span></div>`:''}
+      ${m.nodeCount!=null?`<div class="metric"><span class="metric-label">Node Count</span><span class="metric-value">${m.nodeCount}</span></div>`:''}
+      ${m.failedNodeCount!=null?`<div class="metric"><span class="metric-label">Failed Nodes</span><span class="metric-value" style="color:${m.failedNodeCount>0?'var(--red)':'var(--green)'}">${m.failedNodeCount}</span></div>`:''}
+    </div></div>`;
+  }
+
+  // EKS Insights card
+  if(c.insights&&c.insights.length){
+    html+=`<div class="card"><h3>💡 EKS Insights</h3>`;
+    c.insights.forEach(i=>{
+      const badge=i.status==='FAILING'||i.status==='ERROR'?'badge-critical':i.status==='WARNING'?'badge-high':'badge-pass';
+      html+=`<div class="finding"><span class="finding-badge badge ${badge}">${i.status}</span><div><div class="finding-title">${i.category}: ${i.description||''}</div>${i.recommendation?`<div class="finding-rec">→ ${i.recommendation}</div>`:''}</div></div>`;
+    });
+    html+=`</div>`;
+  }
+
+  document.getElementById('clustersSection').innerHTML=html;
+}
+
+// Generic findings renderer per section
+function renderFindingsTab(sectionId, sectionName, sectionKey){
+  const sf=findings.filter(f=>f.section===sectionKey);
+  let html=`<div class="section-title">${sectionName}</div>`;
+  if(!sf.length){html+=`<div class="card"><p style="color:var(--muted)">No findings for this section.</p></div>`;document.getElementById(sectionId).innerHTML=html;return}
+
+  const subSections=[...new Set(sf.map(f=>f.subSection||'General'))];
+  subSections.forEach(sub=>{
+    const subFindings=sf.filter(f=>(f.subSection||'General')===sub);
+    html+=`<div class="card"><h3>${sub}</h3>`;
+    subFindings.forEach(f=>{
+      html+=`<div class="finding"><span class="finding-badge badge badge-${f.severity.toLowerCase()}">${f.severity}</span><div style="flex:1"><div class="finding-title">${f.title}</div><div class="finding-desc">${f.description}</div><div class="finding-rec">→ ${f.recommendation}</div></div></div>`;
+    });
+    html+=`</div>`;
+  });
+  document.getElementById(sectionId).innerHTML=html;
+}
+
+// Cost tab
+function renderCost(){
+  // Utilization summary
+  let utilHtml='';
+  if(utilizationSummary&&utilizationSummary.length){
+    utilHtml=`<div class="section-title" style="margin-bottom:12px">📊 Resource Utilization (7-Day Average)</div><div class="card"><table class="cost-table"><thead><tr><th>Metric</th><th>7-Day Avg</th><th>7-Day Max</th><th>Assessment</th><th>Cost Impact</th></tr></thead><tbody>`;
+    utilizationSummary.forEach(u=>{
+      const badge=u.assessment==='Under-utilized'?'badge-medium':u.assessment==='Over-utilized'?'badge-high':'badge-pass';
+      utilHtml+=`<tr><td>${u.metric}</td><td>${u.avg}</td><td>${u.max}</td><td><span class="badge ${badge}">${u.assessment}</span></td><td>${u.costImpact||'—'}</td></tr>`;
+    });
+    utilHtml+=`</tbody></table></div>`;
+  }
+
+  const months=Object.keys(costData||{});
+  if(!months.length){document.getElementById('costSection').innerHTML=`${utilHtml}<div class="section-title">💰 Cost Analysis</div><div class="card"><p style="color:var(--muted)">No cost data available.</p></div>`;return}
+  const allRegions=[...new Set(months.flatMap(m=>Object.keys(costData[m])))].sort();
+  const colors=['#3b82f6','#8b5cf6','#f97316','#22c55e','#eab308','#ef4444','#06b6d4'];
+  const totByRegion={};allRegions.forEach(r=>{totByRegion[r]=Object.values(costData).reduce((s,d)=>s+(d[r]||0),0)});
+  const grandTotal=Object.values(totByRegion).reduce((s,v)=>s+v,0);
+  const maxCost=Math.max(...Object.values(totByRegion).map(Math.abs),1);
+
+  let tableRows=allRegions.map((r,i)=>{
+    const cells=months.map(m=>`<td class="cost-val">$${(costData[m][r]||0).toLocaleString()}</td>`).join('');
+    return `<tr><td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colors[i%7]};margin-right:6px"></span>${r}</td>${cells}<td class="cost-val" style="color:#fff">$${totByRegion[r].toLocaleString()}</td></tr>`;
+  }).join('');
+  const totalCells=months.map(m=>{const t=Object.values(costData[m]).reduce((s,v)=>s+v,0);return `<td class="cost-val">$${t.toLocaleString()}</td>`}).join('');
+  tableRows+=`<tr class="total-row"><td>Total</td>${totalCells}<td class="cost-val">$${grandTotal.toLocaleString()}</td></tr>`;
+
+  const bars=allRegions.map((r,i)=>`<div class="bar-row"><span class="bar-label">${r}</span><div class="bar-container"><div class="bar-inner" style="width:${(Math.abs(totByRegion[r])/maxCost*100).toFixed(1)}%;background:${colors[i%7]}">$${totByRegion[r].toLocaleString()}</div></div></div>`).join('');
+
+  document.getElementById('costSection').innerHTML=`${utilHtml}
+    <div class="section-title">💰 EKS Cost Analysis (3 Months)</div>
+    <div class="cost-grid">
+      <div class="card"><h3>Monthly Cost by Region</h3><table class="cost-table"><thead><tr><th>Region</th>${months.map(m=>`<th>${new Date(m+'-01').toLocaleDateString('en',{month:'short',year:'numeric'})}</th>`).join('')}<th>Total</th></tr></thead><tbody>${tableRows}</tbody></table></div>
+      <div class="card"><h3>Spend Distribution</h3><div class="bar-chart">${bars}</div></div>
+    </div>`;
+}
+
+// Priority Matrix
+function renderPriority(){
+  const sorted=[...findings].sort((a,b)=>(severityOrder[a.severity]||9)-(severityOrder[b.severity]||9));
+  let html=`<div class="section-title">🎯 Priority Matrix</div>
+    <div class="filter-bar" id="priorityFilters"></div>
+    <div class="card"><table class="priority-table"><thead><tr><th>#</th><th>Finding</th><th>Severity</th><th>Section</th><th>Effort</th><th>Cluster</th></tr></thead><tbody>`;
+  sorted.forEach((f,i)=>{
+    html+=`<tr><td>${i+1}</td><td>${f.title}</td><td><span class="badge badge-${f.severity.toLowerCase()}">${f.severity}</span></td><td>${f.section}</td><td>${f.effort||'—'}</td><td>${f.cluster||'All'}</td></tr>`;
+  });
+  html+=`</tbody></table></div>`;
+  document.getElementById('prioritySection').innerHTML=html;
+}
+
+// Next Steps
+function renderNextSteps(){
+  const critical=findings.filter(f=>f.severity==='CRITICAL'||f.severity==='HIGH');
+  const medium=findings.filter(f=>f.severity==='MEDIUM');
+  const low=findings.filter(f=>f.severity==='LOW');
+
+  let html=`<div class="section-title">✅ Next Steps</div>`;
+  html+=`<div class="card"><h3>🔴 Immediate Actions (CRITICAL/HIGH — 7 Days)</h3>`;
+  if(critical.length){critical.forEach(f=>{html+=`<div class="finding"><span class="finding-badge badge badge-${f.severity.toLowerCase()}">${f.severity}</span><div><div class="finding-title">${f.title}</div><div class="finding-rec">→ ${f.recommendation}</div></div></div>`})}
+  else{html+=`<p style="color:var(--green);padding:8px 0">No critical or high findings. 🎉</p>`}
+  html+=`</div>`;
+
+  html+=`<div class="card"><h3>🟡 Short-term Improvements (30 Days)</h3>`;
+  if(medium.length){medium.forEach(f=>{html+=`<div class="finding"><span class="finding-badge badge badge-medium">MEDIUM</span><div><div class="finding-title">${f.title}</div><div class="finding-rec">→ ${f.recommendation}</div></div></div>`})}
+  else{html+=`<p style="color:var(--green);padding:8px 0">No medium findings.</p>`}
+  html+=`</div>`;
+
+  html+=`<div class="card"><h3>🟢 Long-term Strategic (90 Days)</h3>`;
+  if(low.length){low.forEach(f=>{html+=`<div class="finding"><span class="finding-badge badge badge-low">LOW</span><div><div class="finding-title">${f.title}</div><div class="finding-rec">→ ${f.recommendation}</div></div></div>`})}
+  else{html+=`<p style="color:var(--green);padding:8px 0">No low findings.</p>`}
+  html+=`</div>`;
+
+  document.getElementById('nextstepsSection').innerHTML=html;
+}
+
+// Addons tab
+function renderAddons(){
+  let html=`<div class="section-title">🧩 Add-ons Inventory</div>`;
+  if(!addons||!addons.length){html+=`<div class="card"><p style="color:var(--muted)">No add-on data available.</p></div>`;document.getElementById('addonsSection').innerHTML=html;return}
+  const grouped={};addons.forEach(a=>{const t=a.type||'Unknown';(grouped[t]=grouped[t]||[]).push(a)});
+  Object.keys(grouped).sort().forEach(type=>{
+    html+=`<div class="card"><h3>${type}</h3><table class="cost-table"><thead><tr><th>Add-on</th><th>Version</th><th>Status</th><th>Cluster</th><th>Notes</th></tr></thead><tbody>`;
+    grouped[type].forEach(a=>{
+      const statusBadge=a.status==='ACTIVE'||a.status==='Running'?'badge-pass':a.status==='DEGRADED'?'badge-critical':'badge-info';
+      html+=`<tr><td>${a.name}</td><td>${a.version||'N/A'}</td><td><span class="badge ${statusBadge}">${a.status||'N/A'}</span></td><td>${a.cluster||'—'}</td><td>${a.notes||''}</td></tr>`;
+    });
+    html+=`</tbody></table></div>`;
+  });
+  document.getElementById('addonsSection').innerHTML=html;
+}
+
+// Render all
+renderStats();
+renderSummary();
+renderClusters();
+renderAddons();
+renderFindingsTab('securitySection','🔒 Security Findings','Security');
+renderFindingsTab('reliabilitySection','🛡️ Reliability Findings','Reliability');
+renderFindingsTab('networkingSection','🌐 Networking Findings','Networking');
+
+function renderNetworkingWithSubnets(){
+  const el=document.getElementById('networkingSection');
+  let html=el.innerHTML;
+
+  if(subnetData&&subnetData.length){
+    let subHtml=`<div class="card"><h3>🌐 VPC Subnet IP Availability</h3><table class="cost-table"><thead><tr><th>Subnet ID</th><th>AZ</th><th>CIDR</th><th>Available IPs</th><th>Total IPs</th><th>Usage</th><th>Status</th></tr></thead><tbody>`;
+    let totalAvail=0,totalCap=0;
+    subnetData.forEach(s=>{
+      const total=s.totalIps||Math.pow(2,32-parseInt((s.cidr||'/24').split('/')[1]))-5;
+      const avail=s.availableIps||0;
+      const pct=total>0?((total-avail)/total*100).toFixed(1):0;
+      const freePct=total>0?(avail/total*100).toFixed(1):0;
+      totalAvail+=avail;totalCap+=total;
+      const badge=avail<50?'badge-critical':freePct<20?'badge-high':freePct<40?'badge-medium':'badge-pass';
+      const status=avail<50?'CRITICAL':freePct<20?'LOW':'OK';
+      subHtml+=`<tr><td style="font-family:monospace;font-size:12px">${s.subnetId}</td><td>${s.az||'—'}</td><td style="font-family:monospace">${s.cidr||'—'}</td><td style="font-weight:600">${avail.toLocaleString()}</td><td>${total.toLocaleString()}</td><td><div class="bar-container" style="height:18px;width:120px;display:inline-block"><div class="bar-inner" style="width:${pct}%;background:${avail<50?'var(--red)':freePct<20?'var(--orange)':'var(--green)'};font-size:10px;padding-left:4px">${pct}% used</div></div></td><td><span class="badge ${badge}">${status}</span></td></tr>`;
+    });
+    const totalFreePct=totalCap>0?(totalAvail/totalCap*100).toFixed(1):0;
+    subHtml+=`<tr class="total-row"><td colspan="3">Total</td><td style="font-weight:700">${totalAvail.toLocaleString()}</td><td>${totalCap.toLocaleString()}</td><td colspan="2">${totalFreePct}% free</td></tr>`;
+    subHtml+=`</tbody></table></div>`;
+    html=subHtml+html;
+  }
+
+  el.innerHTML=html;
+}
+renderNetworkingWithSubnets();
+renderFindingsTab('scalingSection','📈 Scalability Findings','Scalability');
+renderFindingsTab('upgradesSection','⬆️ Cluster Upgrades Findings','Upgrades');
+renderCost();
+
+// CW Metrics tab
+function renderCWMetrics(){
+  let html=`<div class="section-title">📉 CloudWatch Metrics (7-Day)</div>`;
+  if(!cwMetrics||!cwMetrics.length){html+=`<div class="card"><p style="color:var(--muted)">No CloudWatch metrics data collected.</p></div>`;document.getElementById('cwmetricsSection').innerHTML=html;return}
+  const grouped={};cwMetrics.forEach(m=>{const cat=m.category||'General';(grouped[cat]=grouped[cat]||[]).push(m)});
+  Object.keys(grouped).sort().forEach(cat=>{
+    html+=`<div class="card"><h3>${cat}</h3><table class="cost-table"><thead><tr><th>Metric</th><th>7-Day Avg</th><th>7-Day Max</th><th>7-Day Min</th><th>Status</th><th>Finding</th></tr></thead><tbody>`;
+    grouped[cat].forEach(m=>{
+      const badge=m.status==='CRITICAL'?'badge-critical':m.status==='HIGH'?'badge-high':m.status==='MEDIUM'?'badge-medium':m.status==='LOW'?'badge-low':'badge-pass';
+      html+=`<tr><td>${m.name}</td><td style="font-weight:600">${m.avg||'N/A'}</td><td>${m.max||'N/A'}</td><td>${m.min||'N/A'}</td><td><span class="badge ${badge}">${m.status||'OK'}</span></td><td style="font-size:12px;color:var(--muted)">${m.finding||''}</td></tr>`;
+    });
+    html+=`</tbody></table></div>`;
+  });
+  document.getElementById('cwmetricsSection').innerHTML=html;
+}
+renderCWMetrics();
+
+// CW Logs tab
+function renderCWLogs(){
+  let html=`<div class="section-title">📜 CloudWatch Logs Analysis (7-Day)</div>`;
+  if(!cwLogs||!cwLogs.length){html+=`<div class="card"><p style="color:var(--muted)">No CloudWatch log data collected.</p></div>`;document.getElementById('cwlogsSection').innerHTML=html;return}
+  const grouped={};cwLogs.forEach(l=>{const cat=l.pattern||'General';(grouped[cat]=grouped[cat]||[]).push(l)});
+  Object.keys(grouped).sort().forEach(pattern=>{
+    const items=grouped[pattern];
+    const totalCount=items.reduce((s,l)=>s+(l.count||0),0);
+    const badge=totalCount>100?'badge-high':totalCount>10?'badge-medium':totalCount>0?'badge-low':'badge-pass';
+    html+=`<div class="card"><h3>${pattern} <span class="badge ${badge}">${totalCount} occurrences</span></h3>`;
+    if(items.some(l=>l.samples&&l.samples.length)){
+      html+=`<div style="margin-top:8px;max-height:300px;overflow-y:auto;background:rgba(0,0,0,.3);border-radius:8px;padding:12px;font-family:monospace;font-size:11px;line-height:1.6;color:var(--muted)">`;
+      items.forEach(l=>{(l.samples||[]).forEach(s=>{html+=`<div style="border-bottom:1px solid rgba(51,65,85,.3);padding:4px 0">${s}</div>`})});
+      html+=`</div>`;
+    }
+    if(items.some(l=>l.finding)){html+=`<div class="finding-rec" style="margin-top:8px">→ ${items.find(l=>l.finding)?.finding}</div>`}
+    html+=`</div>`;
+  });
+  document.getElementById('cwlogsSection').innerHTML=html;
+}
+renderCWLogs();
+
+// CloudTrail tab
+function renderCloudTrail(){
+  let html=`<div class="section-title">🔍 CloudTrail — EKS API Events (7-Day)</div>`;
+  if(!cloudtrailEvents||!cloudtrailEvents.length){html+=`<div class="card"><p style="color:var(--muted)">No CloudTrail events collected.</p></div>`;document.getElementById('cloudtrailSection').innerHTML=html;return}
+  // Summary counts
+  const eventCounts={};cloudtrailEvents.forEach(e=>{eventCounts[e.eventName]=(eventCounts[e.eventName]||0)+1});
+  const sortedEvents=Object.entries(eventCounts).sort((a,b)=>b[1]-a[1]);
+  html+=`<div class="card"><h3>Event Summary</h3><table class="cost-table"><thead><tr><th>Event Name</th><th>Count</th><th>Type</th></tr></thead><tbody>`;
+  sortedEvents.forEach(([name,count])=>{
+    const isWrite=!name.startsWith('Describe')&&!name.startsWith('List')&&!name.startsWith('Get');
+    const badge=isWrite?'badge-medium':'badge-info';
+    html+=`<tr><td>${name}</td><td style="font-weight:600">${count}</td><td><span class="badge ${badge}">${isWrite?'WRITE':'READ'}</span></td></tr>`;
+  });
+  html+=`</tbody></table></div>`;
+  // Recent events detail
+  html+=`<div class="card"><h3>Recent Events (newest first)</h3><table class="cost-table"><thead><tr><th>Time</th><th>Event</th><th>User/Role</th><th>Source IP</th><th>Error</th></tr></thead><tbody>`;
+  cloudtrailEvents.slice(0,50).forEach(e=>{
+    const hasError=e.errorCode||e.errorMessage;
+    const badge=hasError?'badge-critical':'badge-pass';
+    html+=`<tr><td style="font-size:11px;white-space:nowrap">${e.eventTime||''}</td><td>${e.eventName||''}</td><td style="font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis">${e.userName||e.userArn||''}</td><td style="font-size:11px">${e.sourceIP||''}</td><td>${hasError?`<span class="badge ${badge}">${e.errorCode||''}</span>`:''}</td></tr>`;
+  });
+  html+=`</tbody></table></div>`;
+  // Findings
+  const errorEvents=cloudtrailEvents.filter(e=>e.errorCode);
+  const writeEvents=cloudtrailEvents.filter(e=>!e.eventName?.startsWith('Describe')&&!e.eventName?.startsWith('List')&&!e.eventName?.startsWith('Get'));
+  if(errorEvents.length||writeEvents.length){
+    html+=`<div class="card"><h3>Findings</h3>`;
+    if(errorEvents.length){html+=`<div class="finding"><span class="finding-badge badge badge-high">HIGH</span><div><div class="finding-title">${errorEvents.length} API calls with errors in past 7 days</div><div class="finding-desc">Error codes: ${[...new Set(errorEvents.map(e=>e.errorCode))].join(', ')}</div><div class="finding-rec">→ Investigate AccessDenied errors for potential security issues or missing permissions</div></div></div>`}
+    if(writeEvents.length){html+=`<div class="finding"><span class="finding-badge badge badge-info">INFO</span><div><div class="finding-title">${writeEvents.length} write/mutate API calls in past 7 days</div><div class="finding-desc">Events: ${[...new Set(writeEvents.map(e=>e.eventName))].join(', ')}</div><div class="finding-rec">→ Review for expected change management activity</div></div></div>`}
+    html+=`</div>`;
+  }
+  document.getElementById('cloudtrailSection').innerHTML=html;
+}
+renderCloudTrail();
+
+renderPriority();
+renderNextSteps();
+</script>
+
+<div style="text-align:center;padding:2rem 1rem;color:#64748b;font-size:.75rem;border-top:1px solid #334155;margin-top:3rem">
+  ⚠️ Generated by AI Agent — Verify all findings before acting<br>
+  Based on <a href="https://docs.aws.amazon.com/eks/latest/best-practices/introduction.html" style="color:var(--accent)">EKS Best Practices Guide</a><br>
+  Generated: {{GENERATED_DATE}} — Account: {{ACCOUNT_ID}}
+</div>
+
+</body>
+</html>

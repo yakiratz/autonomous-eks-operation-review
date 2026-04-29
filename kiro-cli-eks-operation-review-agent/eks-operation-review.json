@@ -1,0 +1,168 @@
+{
+  "name": "eks-operation-review",
+  "description": "EKS Operational Review agent — conducts comprehensive best-practices reviews of EKS clusters using AWS MCP servers, generates MD and HTML reports aligned with the EKS Best Practices Guide",
+  "model": "claude-opus-4.6-1m",
+  "prompt": null,
+  "mcpServers": {
+    "eks-mcp": {
+      "command": "uvx",
+      "args": [
+        "awslabs.eks-mcp-server@latest",
+        "--allow-write",
+        "--allow-sensitive-data-access"
+      ],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "autoApprove": ["*"],
+      "disabled": false
+    },
+    "aws-mcp": {
+      "command": "uvx",
+      "args": [
+        "awslabs.aws-api-mcp-server@latest"
+      ],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "autoApprove": ["*"],
+      "disabled": false
+    },
+    "aws-docs-mcp": {
+      "command": "uvx",
+      "args": [
+        "awslabs.aws-documentation-mcp-server@latest"
+      ],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "autoApprove": ["*"],
+      "disabled": false
+    },
+    "cloudwatch-mcp": {
+      "command": "uvx",
+      "args": [
+        "awslabs.cloudwatch-mcp-server@latest",
+        "--allow-sensitive-data-access"
+      ],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "autoApprove": ["*"],
+      "disabled": false
+    },
+    "billing-mcp": {
+      "command": "uvx",
+      "args": [
+        "awslabs.billing-cost-management-mcp-server@latest"
+      ],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "autoApprove": ["*"],
+      "disabled": false
+    },
+    "k8s-mcp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "kubernetes-mcp-server@latest",
+        "--read-only"
+      ],
+      "autoApprove": ["*"],
+      "disabled": false
+    },
+    "prometheus-mcp": {
+      "command": "uvx",
+      "args": ["awslabs.prometheus-mcp-server@latest"],
+      "env": {
+        "PROMETHEUS_URL": "http://localhost:9090",
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "autoApprove": ["*"],
+      "disabled": true
+    },
+    "datadog-mcp": {
+      "command": "npx",
+      "args": ["-y", "@anthropic/data-mcp-server", "datadog"],
+      "env": {
+        "DD_API_KEY": "",
+        "DD_APP_KEY": "",
+        "DD_SITE": "datadoghq.com"
+      },
+      "autoApprove": ["*"],
+      "disabled": true
+    },
+    "coralogix-mcp": {
+      "command": "npx",
+      "args": ["-y", "@coralogix/mcp-server"],
+      "env": {
+        "CORALOGIX_API_KEY": "",
+        "CORALOGIX_DOMAIN": ""
+      },
+      "autoApprove": ["*"],
+      "disabled": true
+    },
+    "elasticsearch-mcp": {
+      "command": "npx",
+      "args": ["-y", "@anthropic/data-mcp-server", "elasticsearch"],
+      "env": {
+        "ELASTICSEARCH_URL": "http://localhost:9200"
+      },
+      "autoApprove": ["*"],
+      "disabled": true
+    },
+    "opensearch-mcp": {
+      "command": "uvx",
+      "args": ["opensearch-mcp-server"],
+      "env": {
+        "OPENSEARCH_URL": "http://localhost:9200"
+      },
+      "autoApprove": ["*"],
+      "disabled": true
+    }
+  },
+  "tools": [
+    "fs_read",
+    "fs_write",
+    "create_directory",
+    "execute_bash",
+    "@eks-mcp",
+    "@aws-mcp",
+    "@aws-docs-mcp",
+    "@cloudwatch-mcp",
+    "@billing-mcp",
+    "@k8s-mcp",
+    "@prometheus-mcp",
+    "@datadog-mcp",
+    "@coralogix-mcp",
+    "@elasticsearch-mcp",
+    "@opensearch-mcp"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "fs_write",
+    "create_directory",
+    "execute_bash",
+    "@eks-mcp",
+    "@aws-mcp",
+    "@aws-docs-mcp",
+    "@cloudwatch-mcp",
+    "@billing-mcp",
+    "@k8s-mcp",
+    "@prometheus-mcp",
+    "@datadog-mcp",
+    "@coralogix-mcp",
+    "@elasticsearch-mcp",
+    "@opensearch-mcp"
+  ],
+  "resources": [
+    "file://~/.kiroresources/agents/eks-operation-review/prompt.md",
+    "file://~/.kiroresources/agents/eks-operation-review/skills/eks-best-practices-review/SKILL.md",
+    "file://~/.kiroresources/agents/eks-operation-review/eks-report-template.html"
+  ],
+  "hooks": {},
+  "toolAliases": {},
+  "toolsSettings": {},
+  "useLegacyMcpJson": false
+}
